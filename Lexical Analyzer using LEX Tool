@@ -1,0 +1,86 @@
+USING LEX TOOLS
+%{
+#include <stdio.h>
+#include <stdlib.h>
+void show(const char *type);
+%}
+
+identifier   [_a-zA-Z][_a-zA-Z0-9]*
+kw1          auto|break|case|char|const|continue|default|do|double|else|enum
+kw2          extern|float|for|goto|if|int|long|register|return|short|signed
+kw3          sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while
+keyword      {kw1}|{kw2}|{kw3}
+integer      [0-9]+
+real         [0-9]+"."[0-9]+
+string       \"([^"\\\n]|\\.)*\"
+character    '([^'\\\n]|\\.)+'
+%x COMMENT
+%%
+[ \t\r\n]+                  ;
+"//".*                      ;
+"/*"                        { BEGIN(COMMENT); }
+<COMMENT>"*/"               { BEGIN(INITIAL); }
+<COMMENT>.|\n               ;
+<COMMENT><<EOF>>            { printf("Unterminated comment\n"); return 0; }
+^[ \t]*"#".*                { show("Preprocessor directive"); }
+{keyword}/[ \t]*"("         { show("Keyword"); }
+{keyword}                   { show("Keyword"); }
+{identifier}/[ \t]*"("      { show("Function"); }
+{identifier}                { show("Identifier"); }
+{real}                      { show("Float"); }
+{integer}                   { show("Integer"); }
+{string}                    { show("String"); }
+{character}                 { show("Character"); }
+"++"|"--"                                   { show("Increment/Decrement Operator"); }
+"=="|"!="|"<="|">="|"<"|">"                 { show("Relational Operator"); }
+"="|"+="|"-="|"*="|"/="|"%="|"&="|"|="|"^="|"<<="|">>=" { show("Assignment Operator"); }
+"&&"|"||"|"!"                               { show("Logical Operator"); }
+"<<"|">>"|"&"|"|"|"^"|"~"                   { show("Bitwise Operator"); }
+"->"|"."                                    { show("Member Operator"); }
+[-+*/%]                                     { show("Arithmetic Operator"); }
+[(){}\[\];,:?]                              { show("Special Symbol"); }
+.                                           { show("Invalid token"); }
+%%
+void show(const char *type){
+    printf("%-30s%s\n", type, yytext);
+}
+int yywrap(void){
+    return 1;
+}
+int main(void){
+    yyin = fopen("input.c", "r");
+    if (!yyin) {
+        printf("File open error\n");
+        exit(1);
+    }
+    yylex();
+    fclose(yyin);
+    return 0;    }
+
+
+OUTPUT
+Preprocessor directive    #include<stdio.h>
+Keyword                            int
+Function                            main
+Special Symbol                 (
+Special Symbol                 )
+Special Symbol                 {
+Keyword                           int
+Identifier                          a
+Assignment Operator    =
+Integer                             5
+Special Symbol               ;
+Keyword                          float
+Identifier                         b
+Assignment Operator   =
+Float                                0.5
+Special Symbol              ;
+Function                         printf
+Special Symbol              (
+String                              "Hello World!"
+Special Symbol              )
+Special Symbol              ;
+Keyword                         return
+Integer                            0
+Special Symbol              ;
+Special Symbol              }
